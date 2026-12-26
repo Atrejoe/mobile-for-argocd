@@ -1,20 +1,18 @@
+# TEST BRANCH ONLY, do not merge: builds an APK signed with Expo's default
+# debug key, so no signing secrets are needed.
 name: Android Build
 
 on:
   workflow_dispatch:
-    inputs:
-      distribution:
-        description: 'Build type'
-        required: true
-        default: 'aab'
-        type: choice
-        options:
-          - aab
-          - apk
+  push:
+    branches: [test/android-sso-apk]
+
+permissions:
+  contents: read
 
 jobs:
   build:
-    name: Build Android (${{ github.event.inputs.distribution }})
+    name: Build Android (debug-signed apk)
     runs-on: ubuntu-latest
 
     steps:
@@ -37,52 +35,15 @@ jobs:
       - name: Expo prebuild
         run: npx expo prebuild --platform android --clean
 
-      - name: Set up signing keystore
-        env:
-          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE }}
-        run: |
-          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
-
-      - name: Build AAB
-        if: github.event.inputs.distribution == 'aab'
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          cd android
-          ./gradlew bundleRelease \
-            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/android/app/release.keystore \
-            -Pandroid.injected.signing.store.password=$ANDROID_KEYSTORE_PASSWORD \
-            -Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS \
-            -Pandroid.injected.signing.key.password=$ANDROID_KEY_PASSWORD
-
       - name: Build APK
-        if: github.event.inputs.distribution == 'apk'
-        env:
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
-          ./gradlew assembleRelease \
-            -Pandroid.injected.signing.store.file=$GITHUB_WORKSPACE/android/app/release.keystore \
-            -Pandroid.injected.signing.store.password=$ANDROID_KEYSTORE_PASSWORD \
-            -Pandroid.injected.signing.key.alias=$ANDROID_KEY_ALIAS \
-            -Pandroid.injected.signing.key.password=$ANDROID_KEY_PASSWORD
-
-      - name: Upload AAB
-        if: github.event.inputs.distribution == 'aab'
-        uses: actions/upload-artifact@v7
-        with:
-          name: ArgoCD-aab-${{ github.run_number }}-${{ github.sha }}
-          path: android/app/build/outputs/bundle/release/app-release.aab
-          retention-days: 14
+          ./gradlew assembleRelease
 
       - name: Upload APK
-        if: github.event.inputs.distribution == 'apk'
         uses: actions/upload-artifact@v7
         with:
-          name: ArgoCD-apk-${{ github.run_number }}-${{ github.sha }}
+          name: ArgoCD-test-apk-${{ github.run_number }}
           path: android/app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
           retention-days: 14
